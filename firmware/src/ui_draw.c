@@ -1353,41 +1353,95 @@ static void draw_columns(void)
 }
 
 
-/* The power-on splash (main.c fm1_main, web/emu felucca_web.c; 1.1.5): a RAISE square centred on the screen, square
- * corners (in every style; LINE too: RAISE from the palette's SURF), in it in AF_M, the ink SPL_PAD in from the left:
- * at the top the name and the version, the first line's capitals' top SPL_PAD down; at the bottom the maker and
- * "with community", the last line's capitals' bottom (its baseline) SPL_PAD up from the square's bottom. Both
- * margins are measured to the capitals (the descender of "community" hangs into the bottom one, as off a baseline).
- * The square (176 x 176) is more than the canvas (CV_MAX, 240 x 124): it is filled straight on the screen and its
- * two text bands drawn on it as canvases, the top one from the square's top edge, the bottom one to its bottom edge.
- * In the saved palette (settings_init before it) */
-#define SPL_SQ 176                                  /* the square (even: centred exactly) */
-#define SPL_X0 ((240u - SPL_SQ) / 2u)               /* its top-left on the screen (x and y) */
-#define SPL_PAD 16                                  /* the text's inset: left (its ink), top and bottom (the capitals) */
-#define SPL_PITCH 20                                /* line to line */
-static const char *const SPLASH_LINES[] = {"Felucca", FELUCCA_VERSION, "H\xFCgelton Instruments", "with community"};
-/* a band of two lines, h tall, at y on the screen: the first line's top at ly; the two lines' capitals declared
- * against al0..al1 (mode: AL_V the band centred there, AL_B the last baseline on al1) */
-static void splash_band(uint32_t y, uint32_t h, int32_t ly, const char *const *l, uint32_t mode, int32_t al0,
-                        int32_t al1, const char *tag)
+/* The power-on splash (main.c fm1_main, web/emu felucca_web.c; 1.1.5; upstream: a RAISE square with the name, the
+ * version and the credits). Synthwave splash (this fork): fixed colours, the same on every palette. A night sky (flat at the top, glowing toward
+ * the horizon), a striped retro sun on the horizon, a neon perspective grid below, and a flat strip at the bottom.
+ * Text only on the flat areas (cv_text_on blends its edges to one background): SYNTHWAVE (AF_L) and the name and
+ * version (AF_M) on the top sky, the maker and "with community" (AF_S) on the bottom strip: Felucca's credit kept.
+ * Drawn in two canvas strips of 120 rows (CV_MAX: 240 x 124). */
+#define SPL_HOR 150                                 /* the horizon (screen row) */
+#define SPL_SKY_FLAT 66                             /* rows above: flat sky (the title's background) */
+#define SPL_GRID_END 206                            /* rows from here: the flat strip (the credits) */
+#define SPL_SUN_R 58                                /* the sun: centred on the horizon, its top half shown */
+#define SPL_ROWS 120u                               /* a strip */
+#define SPL_SKY_TOP RGB(12, 2, 28)
+#define SPL_GROUND RGB(10, 0, 22)
+#define SPL_TITLE RGB(0, 230, 255)
+#define SPL_NAME RGB(244, 232, 255)
+#define SPL_CREDIT RGB(200, 150, 230)
+static const char SPLASH_NAME[] = "Felucca " FELUCCA_VERSION;
+static const char *const SPLASH_CREDITS[] = {"H\xFCgelton Instruments", "with community"};
+static uint16_t spl_lerp(uint32_t r0, uint32_t g0, uint32_t b0, uint32_t r1, uint32_t g1, uint32_t b1, int32_t t, int32_t n)
 {
-    cv_begin(SPL_SQ, h, T_RAISE);
-    GFX_HOOK_ALIGN(0, al0, 0, al1, mode | AL_N(2), tag);
-    cv_text_on(SPL_PAD, ly, &AF_M, l[0], T_TEXT, T_RAISE);
-    cv_text_on(SPL_PAD, ly + SPL_PITCH, &AF_M, l[1], T_TEXT, T_RAISE);
-    cv_blit(SPL_X0, y);
+    return RGB(r0 + ((int32_t)r1 - (int32_t)r0) * t / n, g0 + ((int32_t)g1 - (int32_t)g0) * t / n,
+               b0 + ((int32_t)b1 - (int32_t)b0) * t / n);
+}
+static uint16_t spl_px(int32_t x, int32_t y)
+{
+    int32_t dx = x - 120, d = SPL_HOR - y;          /* d: rows above the horizon */
+    if (y < SPL_HOR) {
+        if (dx * dx + d * d <= SPL_SUN_R * SPL_SUN_R) {
+            int32_t band = d / 10, gap = 4 - band;   /* the stripes: thickest at the horizon, gone above 40 rows */
+            if (d >= 40 || d % 10 >= gap)
+                return spl_lerp(255, 50, 160, 255, 214, 64, d, SPL_SUN_R);   /* magenta at the horizon -> gold */
+        }
+        if (y < SPL_SKY_FLAT)
+            return SPL_SKY_TOP;
+        return spl_lerp(12, 2, 28, 96, 18, 118, y - SPL_SKY_FLAT, SPL_HOR - SPL_SKY_FLAT);   /* the glow */
+    }
+    if (y <= SPL_HOR + 1)
+        return RGB(255, 90, 214);                   /* the horizon line */
+    if (y >= SPL_GRID_END)
+        return SPL_GROUND;
+    {
+        int32_t g = y - SPL_HOR, k, i;              /* the grid: g rows below the horizon */
+        uint16_t line = spl_lerp(150, 30, 140, 255, 70, 210, g, 240 - SPL_HOR);   /* brighter toward the viewer */
+        for (k = 1; k <= 7; k++)                    /* rows at a perspective spacing (k^2) */
+            if (g == k * k * 90 / 49)
+                return line;
+        for (i = -7; i <= 7; i++) {                 /* lines from the vanishing point, 44 px apart at the bottom */
+            int32_t lx = 120 + i * 44 * g / 90;
+            if (x == lx || (g > 30 && x == lx + (i < 0 ? -1 : 1)))
+                return line;
+        }
+    }
+    return SPL_GROUND;
+}
+static void splash_strip(uint32_t y0)
+{
+    uint32_t x, y;
+    cv_begin(240u, SPL_ROWS, SPL_SKY_TOP);
+    for (y = 0; y < SPL_ROWS; y++)
+        for (x = 0; x < 240u; x++)
+            cv_pset((int32_t)x, (int32_t)y, spl_px((int32_t)x, (int32_t)(y0 + y)));
+}
+static void splash_text(int32_t y, const aafont_t *f, const char *s, uint16_t fg, uint16_t bg, const char *tag)
+{
+    int32_t w = text_w(f, s);
+    GFX_HOOK_ALIGN(0, 0, 240, 0, AL_H, tag);
+    cv_text_on((240 - w) / 2, y, f, s, fg, bg);
 }
 static void draw_splash(void)
 {
-    int32_t h = SPL_PAD - AF_M_CAP_Y + SPL_PITCH + AF_M.h;     /* a band: its two lines, the descenders in */
-    int32_t lb = h - SPL_PAD - AF_M_CAP_H - AF_M_CAP_Y;         /* the bottom band's last line: its top */
-    lcd_fill(0, 0, 240, 240, T_BG);
-    lcd_fill(SPL_X0, SPL_X0, SPL_SQ, SPL_SQ, T_RAISE);
-    splash_band(SPL_X0, (uint32_t)h, SPL_PAD - AF_M_CAP_Y, SPLASH_LINES, AL_V, SPL_PAD,
-                SPL_PAD + SPL_PITCH + AF_M_CAP_H, "splash name + version SPL_PAD from the top");
-    splash_band(SPL_X0 + SPL_SQ - (uint32_t)h, (uint32_t)h, lb - SPL_PITCH, SPLASH_LINES + 2, AL_B, 0, h - SPL_PAD,
-                "splash maker's baseline SPL_PAD from the bottom");
+    uint8_t mono = ux.mono, light = ux.light;
+    ux.mono = 0;                                    /* the text ramps in colour (GREY blends on the red channel only:
+                                                     * the cyan title would go black) and for a dark background (PAPER) */
+    ux.light = 0;
+    ux.gen++;                                       /* (the ramp cache follows) */
+    splash_strip(0u);                               /* rows 0 .. 119: the title on the flat sky, the sun's top */
+    splash_text(14 - AF_L_CAP_Y, &AF_L, "SYNTHWAVE", SPL_TITLE, SPL_SKY_TOP, "splash title centred");
+    splash_text(44 - AF_M_CAP_Y, &AF_M, SPLASH_NAME, SPL_NAME, SPL_SKY_TOP, "splash name + version centred");
+    cv_blit(0, 0);
+    splash_strip(SPL_ROWS);                         /* rows 120 .. 239: the horizon, the grid, the credits */
+    splash_text(SPL_GRID_END + 6 - (int32_t)SPL_ROWS - AF_S_CAP_Y, &AF_S, SPLASH_CREDITS[0], SPL_CREDIT, SPL_GROUND,
+                "splash maker centred");
+    splash_text(SPL_GRID_END + 20 - (int32_t)SPL_ROWS - AF_S_CAP_Y, &AF_S, SPLASH_CREDITS[1], SPL_CREDIT, SPL_GROUND,
+                "splash community centred");
+    cv_blit(0, SPL_ROWS);
     lcd_sync();
+    ux.mono = mono;
+    ux.light = light;
+    ux.gen++;
 }
 
 /* UPDATE MODE countdown (main.c: OCT- + OCT+ held): over everything, the menu and the dialogs too */
@@ -1525,6 +1579,10 @@ static void confirm_text(char *a, char *b)
     case CF_CLEAR_ALL:                               /* 1.8 (#266): MENU > SYSTEM */
         str_cpy(a, "CLEAR ALL?", 24);
         str_cpy(b, "SAVED PROJECTS STAY", 24);
+        break;
+    case CF_LOAD_DEMO:                               /* (this fork) MENU > AUDIO > DEMO: as CLEAR ALL, then the demo */
+        str_cpy(a, "PLAY DEMO?", 24);
+        str_cpy(b, DEMO_NAME[k % NDEMOS], 24);
         break;
     case CF_CLEAR_MOTION:
         str_cpy(a, "CLEAR T1 AUTOMATION?", 24); a[7] = (char)('1' + k % NTRK);

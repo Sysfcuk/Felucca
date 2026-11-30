@@ -150,6 +150,7 @@ static uint32_t oct_leds(void)
     if (ui.menu && !ui.confirm)
         return ui.menu >= 2u ? 1u :                    /* (INFO, ABOUT: OCT- back, lit) */
                ui.menu_sel == MI_LCLEAR ? (ml_count() ? OCT_BREATH : 0u) :   /* LEARN CLEAR: while CCs are learned */
+               ui.menu_sel == MI_DEMO ? OCT_BREATH :   /* (this fork) DEMO: OCT+ loads the one shown */
                ui.menu_sel >= MI_VALUES ? OCT_BREATH :  /* CLEAR ALL / CALIBRATION / INFO / ABOUT: OCT+ opens */
                (menu_step(ui.menu_sel, -1) != menu_get(ui.menu_sel) ? OCT_BREATH_DN : 0u) |   /* a value: each */
                (menu_step(ui.menu_sel, 1) != menu_get(ui.menu_sel) ? OCT_BREATH : 0u);         /* way it can go */
@@ -1728,6 +1729,8 @@ static void ui_input(void)
                 project_load(ui.confirm_trk & 3u);
             } else if (kind == CF_CLEAR_ALL) {
                 (void)project_new();
+            } else if (kind == CF_LOAD_DEMO) {           /* (this fork) MENU > AUDIO > DEMO */
+                (void)demo_load(ui.confirm_trk % NDEMOS);
             } else if (kind == CF_CLEAN_SOUND) {
                 if (!chain_busy()) { clean_engine(); ui_message("CLEAN INIT"); }
             } else {

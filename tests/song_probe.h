@@ -10,6 +10,9 @@
 #else
 #define PROBE_ROW(s, r) ((chain_row_t){s, r})
 #endif
+#ifndef PROBE_POWER_ON
+#define PROBE_POWER_ON() ui_power_on()             /* (a fork with other power-on sounds: upstream's, ui_test.c) */
+#endif
 #define SONG_PROBE_GOLDEN 0x676A420Du              /* the firmware before lanes (bddbbd8), 11026 blocks */
 #define SONG_PROBE_BLOCKS 11026u
 static uint32_t song_probe_mix(uint32_t h, uint32_t v) { return (h ^ v) * 16777619u; }
@@ -17,7 +20,7 @@ static uint32_t song_probe(uint32_t *blocks)
 {
     static const int16_t LEN[2][NTRK] = {{16, 12, 7, 5}, {8, 16, 10, 3}}, DIV[2][NTRK] = {{2, 1, 2, 3}, {1, 2, 0, 2}};
     uint32_t s, k, i, h = 2166136261u, n = 0;
-    ui_power_on();
+    PROBE_POWER_ON();
     for (s = 0; s < 2u; s++) {
         for (k = 0; k < NTRK; k++) {
             track_t *t = &trk[k];

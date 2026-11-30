@@ -326,6 +326,13 @@ static void menu_row(uint32_t k, uint32_t row)
         cv_text_r(MR_VR, vy, &AF_M, b, val, bg);
         return;
     }
+    if (row == MI_DEMO) {                              /* (this fork) DEMO: the demo the knobs picked, OCT+ loads it */
+        GFX_HOOK_ALIGN(0, y, 0, y + h, AL_V, "menu row value centred up/down");
+        cv_text_r(MR_VR - 16, vy, &AF_M, DEMO_NAME[demo_sel % NDEMOS], val, bg);
+        GFX_HOOK_ALIGN(0, y, 0, y + h, AL_V, "menu row chevron centred up/down");
+        cv_icon_in(MR_VR - 12, y, 0, h, 12, ICON_X_RIGHT, sel ? T_INK : T_MID, bg);
+        return;
+    }
     if (row >= MI_VALUES) {                            /* CLEAR ALL, CALIBRATION, ABOUT: OCT+ opens them */
         GFX_HOOK_ALIGN(0, y, 0, y + h, AL_V, "menu row chevron centred up/down");
         cv_icon_in(MR_VR - 12, y, 0, h, 12, ICON_X_RIGHT, sel ? T_INK : T_MID, bg);
@@ -549,7 +556,14 @@ static void menu_input(uint32_t oct)                  /* oct: ui_input.c oct_tap
         menu_tab_go(s);
     for (s = 0, k = 0; k < 4u; k++)                    /* KNOB 1..4, any of them */
         s += panel_enc(EN_K1 + k);
-    if (menu_valued(ui.menu_sel)) {
+    if (ui.menu_sel == MI_DEMO) {                      /* (this fork) DEMO: the knobs pick one, OCT+ asks, then loads */
+        if (s)
+            demo_sel = (uint8_t)clamp((int32_t)demo_sel + (s > 0 ? 1 : -1), 0, (int32_t)NDEMOS - 1);
+        else if (up) {
+            menu_close();
+            confirm_open(CF_LOAD_DEMO, demo_sel);
+        }
+    } else if (menu_valued(ui.menu_sel)) {
         /* a step (OCT+ the next value, OCT- the previous); COLOR previews the palette, STYLE is drawn so from the next
          * frame (FX LATCH: the latched effects are off while the menu is up) */
         s += (int32_t)up - (int32_t)dn;

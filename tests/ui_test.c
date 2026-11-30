@@ -245,6 +245,29 @@ static void ui_power_on(void)
     kb_asleep = 0;
     panel_moved = 0;
 }
+/* (this fork) the power-on of upstream Felucca: its four sounds (ANALOG ACID, FM6 PAD, LOFI PULSE LD, DRUM KIT) in place
+ * of TRK_DEF's synthwave ones, set as ui_power_on sets them. For the checks written around those sounds (T2 FM6 PAD's
+ * operator pages and footer, the song probe's golden hash from upstream firmware) */
+static void ui_power_on_upstream(void)
+{
+    static const uint8_t UP_DEF[NTRK][2] = {{0, 4}, {ENGI_FM6, 4}, {3, 0}, {ENGI_DRUM, 0}};
+    uint32_t i;
+    ui_power_on();
+    undo_depth++;
+    for (i = 0; i < NTRK; i++) {
+        track_t *t = &trk[i];
+        track_defaults(t);
+        set_engine_of(t, UP_DEF[i][0]);
+        apply_preset_to(t, UP_DEF[i][1]);
+        t->engine = t->eng_req;
+        track_defaults_steps(t);
+        pat_sig[i] = steps_sig(t);
+        pat_last[i] = 0;
+    }
+    undo_depth--;
+    memset(&undo, 0, sizeof undo);
+}
+#define PROBE_POWER_ON() ui_power_on_upstream()   /* (song_probe.h: its golden hash is upstream's) */
 /* card slot drawn with MOTION's mark (ui_draw.c card_mot: its icon, or a long label in the theme colour) */
 static int card_motion(uint32_t slot) { return (card_mot >> slot) & 1u; }
 
@@ -412,6 +435,8 @@ static int test_sound_loads(void)
         empty &= (uint32_t)seq_is_empty(&trk[i]);
     bad += check("power-on: the four sounds, every sequencer empty, no undo copy", empty && undo.trk == 0 && undo_depth == 0 &&
                  trk[3].eng_req == ENGI_DRUM && trk[3].preset == 0u && trk[0].preset == TRK_DEF[0][1]);
+    ui_power_on_upstream();                       /* (this fork: T1 is DRIVE BASS, ANALOG's last preset; the browsing
+                                                   * below is written from ACID, mid-list) */
     my_steps(t);
     t->p[P_E0 + 1] = 77;                          /* a sound edit */
     t->p[P_AMODE] = 2;                            /* and the track's own settings */
@@ -1613,10 +1638,14 @@ static int test_display_preferences(void)
                  settings.palette == 6 && T_BG == UI_PALETTES[6].c1 && ux.light && ui.menu == 1 && !song.octave &&
                  memcmp(before, host_screen, sizeof before) && !memcmp(sounds, trk, sizeof sounds));
     turn(EN_K1, 1);
-    bad += check("COLOR KNOB 1 steps on to HI-CON, NIGHT (#50: true black), MONO (1.0.2: black and white), then wraps to GREY",
+    bad += check("COLOR KNOB 1 steps on to HI-CON, NIGHT (#50: true black), MONO (1.0.2: black and white), NEON, SUNSET "
+                 "(this fork), then wraps to GREY",
                  settings.palette == 7 && (turn(EN_K1, 1), settings.palette == 8u) && T_BG == 0u &&
                  str_eq(UI_PALETTES[8].name, "NIGHT") && (turn(EN_K1, 1), settings.palette == UI_BW_INDEX) &&
                  str_eq(UI_PALETTES[UI_BW_INDEX].name, "MONO") && T_BG == 0u && T_TEXT == 0xFFFFu &&
+                 (turn(EN_K1, 1), settings.palette == UI_DEFAULT_INDEX) && str_eq(UI_PALETTES[UI_DEFAULT_INDEX].name, "NEON") &&
+                 T_BG == UI_PALETTES[UI_DEFAULT_INDEX].c1 &&
+                 (turn(EN_K1, 1), settings.palette == UI_DEFAULT_INDEX + 1u) && str_eq(UI_PALETTES[UI_DEFAULT_INDEX + 1u].name, "SUNSET") &&
                  (turn(EN_K1, 1), settings.palette == UI_GREY_INDEX) && str_eq(UI_PALETTES[UI_GREY_INDEX].name, "GREY"));
     settings.lowcut = 2;
     ui.menu_sel = MI_LOWCUT;
@@ -1680,10 +1709,11 @@ static int test_menu_tabs(void)
             }
     }
     ui_prefs = 0;
-    bad += check("MENU tabs: DISPLAY CONTROL AUDIO MIDI SYSTEM (8 8 6 8 8 rows: 1.6.1 2ND CORE, a FELUCCA_CPU2=0 build SYSTEM 7; 1.8: CLEAR ALL; 1.5.5: SELECT, T1..T4 CHANNEL, AUTO SELECT, SCREEN WAKE), 1..8 each in a run, fit the page; tab gaps "
+    bad += check("MENU tabs: DISPLAY CONTROL AUDIO MIDI SYSTEM (8 8 7 8 8 rows: 1.6.1 2ND CORE, a FELUCCA_CPU2=0 build SYSTEM 7; 1.8: CLEAR ALL; 1.5.5: SELECT, T1..T4 CHANNEL, AUTO SELECT, SCREEN WAKE; this fork: AUDIO's DEMO), 1..8 each in a run, fit the page; tab gaps "
                  "constant (S, LARGE)",
                  ok && MTAB_COUNT == 5u && str_eq(MTAB_NAME[0], "DISPLAY") && str_eq(MTAB_NAME[MTAB_MIDI], "MIDI") &&
-                 mtab_rows(MTAB_DISPLAY) == 8u && MI_TAB[MI_HOME] == MTAB_DISPLAY && mtab_rows(MTAB_CONTROL) == 8u && MI_TAB[MI_SELECT] == MTAB_CONTROL && mtab_rows(MTAB_AUDIO) == 6u &&
+                 mtab_rows(MTAB_DISPLAY) == 8u && MI_TAB[MI_HOME] == MTAB_DISPLAY && mtab_rows(MTAB_CONTROL) == 8u && MI_TAB[MI_SELECT] == MTAB_CONTROL && mtab_rows(MTAB_AUDIO) == 7u &&
+                 MI_TAB[MI_DEMO] == MTAB_AUDIO && MI_TUNE + 1u == MI_DEMO && !menu_valued(MI_DEMO) &&
                  mtab_rows(MTAB_MIDI) == 8u && MI_TAB[MI_MFOLLOW] == MTAB_MIDI && MI_TAB[MI_SCRWAKE] == MTAB_MIDI && MI_SCRWAKE + 1u == MI_LCLEAR && MI_TAB[MI_LCLEAR] == MTAB_MIDI && MI_TAB[MI_TCH4] == MTAB_MIDI && mtab_rows(MTAB_SYSTEM) == 7u + FELUCCA_CPU2 && MI_TAB[MI_CLRALL] == MTAB_SYSTEM && !menu_valued(MI_CLRALL) &&
 #if FELUCCA_CPU2
                  MI_TAB[MI_CPU2] == MTAB_SYSTEM &&
@@ -2683,7 +2713,8 @@ static int test_presets_knob(void)
         track_t before;
         uint32_t g = PAGES[i].graph, uslot, ppick;
         int16_t slot;
-        ui_power_on();
+        ui_power_on_upstream();                   /* (this fork: from ACID, mid-list: the next sound stays on ANALOG,
+                                                   * as upstream's; DRIVE BASS is ANALOG's last) */
         song.sel = 0;
         my_steps(TSEL);
         ui.home = 0; ui.page = (uint8_t)i; page_entered();
@@ -5104,8 +5135,9 @@ static int test_fm4_retired(void)
     int16_t p[P_COUNT];
     uint8_t v[FP_SIZE + 1u];
     ui_power_on();
-    bad += check("power-on: track 2 is FM6 PAD (TRK_DEF, was DIGITAL PAD)", trk[1].eng_req == ENGI_FM6 &&
-                 str_eq(ENGINES[ENGI_FM6]->presets[trk[1].preset].name, "PAD"));
+    bad += check("power-on: TRK_DEF's sounds, none on DIGITAL (this fork: track 2 ANALOG WAVE PAD; upstream FM6 PAD, was DIGITAL PAD)",
+                 trk[0].eng_req != ENGI_DIGITAL && trk[1].eng_req != ENGI_DIGITAL && trk[2].eng_req != ENGI_DIGITAL &&
+                 trk[1].eng_req == TRK_DEF[1][0] && str_eq(ENGINES[trk[1].eng_req]->presets[trk[1].preset].name, "WAVE PAD"));
     preset_all_pos(&total);
     for (i = 0; i < total; i++) {
         e = preset_all_at(i, &k);
@@ -8051,7 +8083,8 @@ static int test_click_menu(void)
     turn(EN_PRESET, 1); ok &= ui.menu_sel == MI_COUNTIN;
     turn(EN_K4, 1); ok &= cin_bars == 1u;
     turn(EN_K4, 1); ok &= cin_bars == 2u;
-    turn(EN_PRESET, 1); ok &= ui.menu_sel == MI_TUNE;     /* (1.2: TUNE, AUDIO's last) */
+    turn(EN_PRESET, 1); ok &= ui.menu_sel == MI_TUNE;     /* (1.2: TUNE) */
+    turn(EN_PRESET, 1); ok &= ui.menu_sel == MI_DEMO;     /* (this fork: DEMO, AUDIO's last) */
     turn(EN_PRESET, 1); ok &= ui.menu_sel == MI_LOWCUT;   /* (wraps within AUDIO) */
     press(B_HOME);
     ok &= !ui.menu;
@@ -9160,7 +9193,7 @@ static int test_fm6_foot_name(void)
     char b[16];
     int bad = 0, ok;
     uint32_t tr;
-    ui_power_on();
+    ui_power_on_upstream();
     song.sel = 1;                                    /* T2: FM6 PAD (SLOT F5) */
     tr = song.sel;
     sound_name(TSEL, b);
@@ -9200,7 +9233,7 @@ static int test_fm6_ops(void)
     uint32_t opn, f, s, at, n = 0, tr;
     uint8_t before[FP_SIZE + 1u], v[FP_SIZE + 1u], mine[FP_SIZE + 1u];
     fm6_snd_t s0, s1;
-    ui_power_on();
+    ui_power_on_upstream();
     song.sel = 1;                                    /* T2: FM6 PAD (SLOT F5) */
     tr = song.sel;
     bad += check("FM6 ops: FM6's EDIT cycle EDIT 1 EDIT 2 OPERATOR OP ENV OPERATOR 2 VOICE VOICE 2 EDIT 1",
@@ -10035,6 +10068,92 @@ static int test_ux18(void)
     return bad;
 }
 
+/* (this fork) MENU > AUDIO > DEMO (demos.c): the knobs pick a demo, OCT+ asks, OCT- keeps the music, OCT+ again loads it:
+ * its name, tempo and sounds, steps on every track, the stored project slots untouched, and it plays. Then one whole loop
+ * through the mixer: every track sounds, nothing clips. DEMO_WAV_DIR=dir writes each as dir/demo_N.wav (two loops) */
+static int test_demos(void)
+{
+    static const uint8_t BPM[NDEMOS] = {86, 76, 92};
+    static uint8_t slots[sizeof proj_slot];
+    int bad = 0;
+    uint32_t d;
+    for (d = 0; d < NDEMOS; d++) {
+        int ok = 1, sounded[NTRK] = {0};
+        char qa[24], qb[24], want[32];
+        uint32_t k, i, b, blocks, clips = 0, loops;
+        int32_t o[2u * CTL], peak = 0;
+        double sum2 = 0;
+        FILE *w = 0;
+        ui_power_on();
+        trk[1].step[0].time = ST_NOTE; trk[1].step[0].n = 1; trk[1].step[0].note[0] = 60;   /* (the music before) */
+        memset(proj_slot, 0, sizeof proj_slot);
+        ((uint8_t *)proj_slot)[5] = 0x5A;              /* (a stored slot's bytes, to see they stay) */
+        memcpy(slots, proj_slot, sizeof slots);
+        ui.menu = 1; ui.menu_sel = MI_DEMO; demo_sel = 0;
+        for (k = 0; k < d; k++) turn(EN_K1, 1);
+        if (d == 0u) { turn(EN_K2, -1); turn(EN_K2, 1); turn(EN_K2, -1); }   /* (any knob; stops at the ends) */
+        if (d == NDEMOS - 1u) turn(EN_K1, 1);
+        ok &= demo_sel == d && song.g[G_BPM] == GP[G_BPM].def;
+        press(B_OCTUP);
+        confirm_text(qa, qb);
+        ok &= ui.confirm == CF_LOAD_DEMO && !ui.menu && str_eq(qa, "PLAY DEMO?") && str_eq(qb, DEMO_NAME[d]);
+        press(B_OCTDN);                                 /* OCT-: kept */
+        ok &= !ui.confirm && step_on(&trk[1].step[0]) && trk[1].step[0].note[0] == 60;
+        ui.menu = 1; ui.menu_sel = MI_DEMO;
+        press(B_OCTUP); press(B_OCTUP);                 /* OCT+, OCT+: loaded */
+        str_cpy(want, "DEMO ", sizeof want);
+        str_cpy(want + 5, DEMO_NAME[d], sizeof want - 5u);
+        ok &= !ui.confirm && msg_is(want) && str_eq(proj_name, DEMO_NAME[d]) && proj_cur == PROJ_NO_SLOT &&
+              song.g[G_BPM] == BPM[d] && trk[3].eng_req == ENGI_DRUM && !memcmp(slots, proj_slot, sizeof slots) &&
+              undo.trk == 0u && !proj_changed();
+        for (k = 0; k < NTRK; k++) {
+            uint32_t on = 0;
+            for (i = 0; i < (uint32_t)trk[k].p[P_SLEN]; i++)
+                on += step_on(&trk[k].step[i]);
+            ok &= on > 0u && motion_count(&trk[k]) == 0u;
+        }
+        bad += check(d == 0 ? "demo NIGHT DRIVE: MENU > AUDIO > DEMO asks, OCT- keeps, OCT+ loads it (sounds, steps, BPM; slots kept)" :
+                     d == 1 ? "demo VHS DREAMS: MENU > AUDIO > DEMO asks, OCT- keeps, OCT+ loads it (sounds, steps, BPM; slots kept)" :
+                              "demo NEON RAIN: MENU > AUDIO > DEMO asks, OCT- keeps, OCT+ loads it (sounds, steps, BPM; slots kept)", ok);
+        song.master_q12 = 4096;                         /* (the MASTER knob: main.c) */
+        loops = getenv("DEMO_WAV_DIR") ? 2u : 1u;
+        blocks = (uint32_t)((uint64_t)FS * 16u * 60u * loops / BPM[d] / CTL) + FS / CTL;   /* (4 bars a loop, a second's tail) */
+        if (getenv("DEMO_WAV_DIR")) {
+            char path[512];
+            snprintf(path, sizeof path, "%s/demo_%u.wav", getenv("DEMO_WAV_DIR"), (unsigned)d + 1u);
+            w = fopen(path, "wb");
+            if (w) wav_hdr(w, blocks * CTL);
+        }
+        for (b = 0; b < blocks; b++) {
+            memset(o, 0, sizeof o);
+            mix_block(o, CTL);
+            for (i = 0; i < 2u * CTL; i++) {
+                int32_t a = o[i] < 0 ? -o[i] : o[i];
+                if (a > peak) peak = a;
+                clips += a >= 32700;
+                sum2 += (double)o[i] * o[i];
+            }
+            for (k = 0; k < NTRK; k++)
+                for (i = 0; i < NVOICE; i++)
+                    sounded[k] |= trk[k].v[i].active;
+            if (w)
+                for (i = 0; i < CTL; i++)
+                    wav_put(w, o[2u * i], o[2u * i + 1u]);
+        }
+        if (w) fclose(w);
+        printf("ui: demo %-12s peak %5.1f dBFS, rms %5.1f dBFS, %u clipped samples\n", DEMO_NAME[d],
+               20.0 * log10((peak + 1) / 32768.0), 10.0 * log10(sum2 / (2.0 * blocks * CTL) / (32768.0 * 32768.0) + 1e-12),
+               (unsigned)clips);
+        ok = song.playing && sounded[0] && sounded[1] && sounded[2] && sounded[3] && !clips && peak > 3000;
+        bad += check(d == 0 ? "demo NIGHT DRIVE plays: every track sounds, nothing clips" :
+                     d == 1 ? "demo VHS DREAMS plays: every track sounds, nothing clips" :
+                              "demo NEON RAIN plays: every track sounds, nothing clips", ok);
+        seq_stop();
+    }
+    ui_power_on();
+    return bad;
+}
+
 int main(void)
 {
     setvbuf(stdout, NULL, _IONBF, 0);
@@ -10119,6 +10238,7 @@ int main(void)
     bad += test_fm6_charts();
     bad += test_fm6_ops();
     bad += test_fm6_foot_name();
+    bad += test_demos();                              /* (this fork) */
     bad += test_home_tracks();
     bad += test_fx_map_columns();
     bad += test_help();

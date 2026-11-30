@@ -1706,8 +1706,8 @@ function makeMockDevice(opt = {}) {
         P("WIND", [0, 0, 0, 90, 30, 90, 0, 0], [60, 90, 60, 80], 0, 5), P("STRINGS", [0, 25, 64, 0, 70, 10, 0, 32], [70, 90, 115, 90], 0, 5),
         P("SUPERSAW", [7, 40, 90, 0, 100, 15, 0, 64], [2, 80, 110, 50], 0, 6), P("WAVE PAD", [7, 30, 110, 4, 62, 10, 0, 32], [75, 90, 115, 95], 0, 5),
         P("80S BRASS", [7, 24, 70, 0, 50, 25, 10, 64], [30, 70, 95, 45], 0, 6), P("NEON LEAD", [7, 20, 60, 0, 85, 25, 20, 64], [3, 70, 105, 55], 1, 4),
-        P("DREAM PLK", [7, 18, 70, 0, 35, 30, 0, 64], [0, 85, 0, 70], 0, 3), P("ARP WAVE", [7, 14, 50, 0, 55, 35, 0, 64], [0, 70, 30, 40], 1, 13),
-        P("DRIVE BASS", [6, 4, 80, 0, 48, 35, 30, 64], [0, 50, 70, 25], 1, 2)] },
+        P("DREAM PLK", [7, 18, 70, 0, 35, 30, 0, 64], [0, 85, 0, 70], 0, 3), P("ARP WAVE", [7, 14, 50, 0, 55, 35, 0, 64], [0, 70, 30, 40], 1, 15),
+        P("DRIVE BASS", [6, 4, 80, 0, 48, 35, 30, 64], [0, 50, 70, 25], 1, 14)] },
     /* 1: reserved (DIGITAL, retired: src/fm4_convert.c ENG_FM4_GONE; its sounds load as FM6, FM4 above) */
     { name: "-", titles: ["-", "-"], edit: [D("-", F.INT, 0, 7, 0), D("-", F.INT, 0, 14, 1), D("-", F.INT, 0, 14, 1),
         D("-", F.INT, 0, 14, 1), D("-", F.PCT, 0, 127, 60), D("-", F.INT, 0, 127, 60), D("-", F.PCT, 0, 127, 0), NONE],
@@ -1797,6 +1797,9 @@ function makeMockDevice(opt = {}) {
     [[60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75], [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]],
     [[36, 42, 42, 42, 38, 42, 36, 42, 36, 42, 42, 36, 38, 42, 46, 42], [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]],   /* 12 BEAT (DRUM) */
     [[48, 51, 55, 60, 63, 67, 72, 75, 48, 51, 55, 60, 63, 67, 72, 75], [1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0]],   /* 13 ARP */
+    [[33, 45, 33, 45, 33, 45, 33, 45, 29, 41, 29, 41, 31, 43, 31, 43], [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]],   /* 14 OCT BASS */
+    [[57, 64, 69, 72, 76, 72, 69, 64, 53, 60, 65, 69, 55, 62, 67, 71], [1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]],   /* 15 NEON ARP */
+    [[36, 0, 42, 0, 38, 0, 42, 0, 36, 0, 42, 36, 38, 0, 42, 42], [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]],   /* 16 DRIVE (DRUM) */
   ];
   for (let op = 0; op < 4; op++) TP.push(D("ATK", F.TIME, 0, 127, 0), D("DEC", F.TIME, 0, 127, 0), D("SUS", F.PCT, 0, 127, 127), D("REL", F.TIME, 0, 127, 0), D("LVL", F.PCT, 0, 127, 127));
   TP.push(E("CHRD", ["OFF", "DIA3", "DIA7", "MAJ", "MIN", "DOM7", "MAJ7", "MIN7", "SUS4", "POW"], 0),   /* the chord keys 81, 82 */
@@ -1827,7 +1830,7 @@ function makeMockDevice(opt = {}) {
     bank: new Array(opt.slots || 32).fill(null),     /* user presets: {engine, name, p, pattern, grid, fm6 (FM6: its patch)} */
     uiCaps: opt.legacy || opt.v3 || opt.v5 ? 0 : opt.uiCaps ?? 9,
     palette: 0, font: 0, monitor: 0, filter: 0, bankSig: 0,
-    palettes: ["GREY", "GREEN", "AMBER", "ICE", "VIOLET", "ROSE", "PAPER", "HI-CON", "NIGHT", "MONO"],
+    palettes: ["GREY", "GREEN", "AMBER", "ICE", "VIOLET", "ROSE", "PAPER", "HI-CON", "NIGHT", "MONO", "NEON", "SUNSET"],
     favorites: Array.from({ length: ENG.length + 1 }, () => []),
     watch: false, v4: false, lastReq: 0,
   };

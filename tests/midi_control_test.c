@@ -589,8 +589,10 @@ static int cc_map_test(void)
     };
     int bad = 0, ok = 1; uint32_t i, e; int16_t before[P_COUNT];
     midi_test_reset();
-    bad += check("power-on parts: ANALOG, FM6, LOFI, DRUM", trk[0].eng_req == 0u && trk[1].eng_req == ENGI_FM6 &&
-                 trk[2].eng_req == 3u && trk[3].eng_req == ENGI_DRUM);
+    bad += check("power-on parts: TRK_DEF's (this fork: ANALOG, ANALOG, ANALOG, DRUM)",
+                 trk[0].eng_req == TRK_DEF[0][0] && trk[1].eng_req == TRK_DEF[1][0] &&
+                 trk[2].eng_req == TRK_DEF[2][0] && trk[3].eng_req == ENGI_DRUM);
+    host_preset(&trk[1], ENGI_FM6, 4);             /* (track 2 on FM6 PAD for the FM6 checks below: upstream's power-on) */
     for (i = 0; i < NELEM(COMMON); i++) {
         queued(0xB0, COMMON[i].cc, 127, 1);
         ok &= trk[0].p[COMMON[i].id] == TP[COMMON[i].id].max;

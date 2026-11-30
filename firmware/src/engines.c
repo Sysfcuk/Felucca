@@ -195,11 +195,19 @@ static const struct {
      * now that the arpeggiator is the track's and a preset no longer switches it on */
     {"ARP", {48, 51, 55, 60, 63, 67, 72, 75, 48, 51, 55, 60, 63, 67, 72, 75},       /* 13 */
      {1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0}},
+    /* synthwave (this fork; appended: the numbers above are stored): A minor - F - G */
+    {"OCT BASS", {33, 45, 33, 45, 33, 45, 33, 45, 29, 41, 29, 41, 31, 43, 31, 43},  /* 14 driving octaves */
+     {1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0}},
+    {"NEON ARP", {57, 64, 69, 72, 76, 72, 69, 64, 53, 60, 65, 69, 55, 62, 67, 71}, /* 15 up and down the chords */
+     {1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0}},
+    {"DRIVE", {36, 0, 42, 0, 38, 0, 42, 0, 36, 0, 42, 36, 38, 0, 42, 42},           /* 16 kick, snare on 2 and 4 */
+     {1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0}},
 };
 #undef T_
 #define NPATTERNS (sizeof PATTERNS / sizeof PATTERNS[0])
 
 /* the parts at power-on (engine, preset, PATTERNS[n - 1] in the sequencer, 0 = empty: all are): bass, pad, lead, drums */
-static const uint8_t TRK_DEF[NPART][3] = {{0, 4, 0}, {ENGI_FM6, 4, 0}, {3, 0, 0}, {ENGI_DRUM, 0, 0}}; /* ANALOG ACID,
-                                                                       * FM6 PAD (was DIGITAL PAD), LOFI PULSE LD, DRUM KIT */
+static const uint8_t TRK_DEF[NPART][3] = {{0, 18, 0}, {0, 13, 0}, {0, 15, 0}, {ENGI_DRUM, 0, 0}};   /* synthwave
+                                     * (this fork): ANALOG DRIVE BASS, WAVE PAD, NEON LEAD, DRUM KIT (upstream: ANALOG
+                                     * ACID, FM6 PAD (was DIGITAL PAD), LOFI PULSE LD, DRUM KIT) */
 static uint32_t trk_def_engine(uint32_t i) { return TRK_DEF[i % NPART][0]; }

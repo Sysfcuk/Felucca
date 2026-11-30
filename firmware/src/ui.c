@@ -8,6 +8,11 @@ static int project_save(uint32_t slot);
 static void panel_setup(void);
 static void project_load(uint32_t slot);
 static int project_new(void);
+/* (this fork) the demo songs: MENU > AUDIO > DEMO (menu_items.c MI_DEMO), built by demos.c (included by project.c) */
+#define NDEMOS 3u
+static const char *const DEMO_NAME[NDEMOS] = {"NIGHT DRIVE", "VHS DREAMS", "NEON RAIN"};
+static uint8_t demo_sel;                     /* the demo the row shows */
+static int demo_load(uint32_t d);            /* 0 loaded and playing, 1 refused */
 static int proj_changed(void);
 static int project_used(uint32_t slot);
 static uint32_t chain_prepare(void);
@@ -229,7 +234,7 @@ static struct {
 
 enum { CF_NONE, CF_CLEAR_SEQ, CF_CLEAR_TRK, CF_OVR_PROJ, CF_OVR_USER, CF_LOAD_PAT,
        CF_DEL_ROW, CF_CLEAR_SONG, CF_INIT_SOUND, CF_CLEAR_MOTION, CF_ERASE_USER, CF_ERASE_PROJ, CF_CLEAN_SOUND,
-       CF_CLEAR_ALL, CF_LOAD_PROJ, CF_LEARN_CLEAR };
+       CF_CLEAR_ALL, CF_LOAD_PROJ, CF_LEARN_CLEAR, CF_LOAD_DEMO };   /* (CF_LOAD_DEMO: this fork, MENU > AUDIO > DEMO) */
                                   /* ui.confirm: TOOLS' clears; SAVE over a used slot; a pattern over the user's steps;
                                    * USER ERASE; PROJECT ERASE (1.5.5, #199); CLEAN INIT (1.5.5, #190);
                                    * MENU > SYSTEM > CLEAR ALL (1.8, #266); PROJECT LOAD over changes not saved (1.8) */
